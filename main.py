@@ -48,12 +48,14 @@ WHITE = col('#ffffff')
 LINE = col('#5a3a28')
 
 canvas = bytearray([WALL]) * (BW * BH)
+SHIFT = [0.0, 0.0]   # translation applied to everything drawn
 
 
 # ---------------------------------------------------------------- rasteriser
 def fill(points, c):
     """Fill a polygon (1024-space points) with palette index c, even-odd rule."""
-    pts = [(x * SS, y * SS) for x, y in points]
+    sx, sy0 = SHIFT
+    pts = [((x + sx) * SS, (y + sy0) * SS) for x, y in points]
     edges = []
     n = len(pts)
     ymin_all, ymax_all = 1e9, -1e9
@@ -156,9 +158,9 @@ def rotate(pts, ang, ox, oy):
 
 # ---------------------------------------------------------------- scene
 def background():
-    rect(0, 0, W, 578, WALL)
-    rect(0, 578, W, 598, SKIRT)
-    rect(0, 598, W, H, FLOOR)
+    rect(0, 0, W, 530, WALL)
+    rect(0, 530, W, 548, SKIRT)
+    rect(0, 548, W, H, FLOOR)
 
 
 def pawprint(x, y, ang, c, s=1.0):
@@ -205,15 +207,29 @@ def soil():
 
 
 def trail():
-    steps = [(512, 866, 0.55), (560, 912, 0.45), (612, 950, 0.25), (668, 970, 0.05)]
-    for i, (x, y, a) in enumerate(steps):
-        off = 14 if i % 2 else -14
-        pawprint(x - math.sin(a) * off, y + math.cos(a) * off, a, MUD)
+    """Prints spaced evenly along a gentle curve from the soil to the cat's paws."""
+    curve = bez((470, 800), (500, 900), (560, 952), (650, 962), 200) + [(650, 962)]
+    acc = [0.0]
+    for p, q in zip(curve, curve[1:]):
+        acc.append(acc[-1] + math.hypot(q[0] - p[0], q[1] - p[1]))
+    total = acc[-1]
+    count = 4
+    for i in range(count):
+        d = 24 + (total - 24) * i / (count - 1)
+        j = next(k for k in range(len(acc)) if acc[k] >= d)
+        j = min(max(j, 1), len(curve) - 1)
+        (x0, y0), (x1, y1) = curve[j - 1], curve[j]
+        a = math.atan2(y1 - y0, x1 - x0)
+        off = 13 if i % 2 else -13
+        pawprint(x1 - math.sin(a) * off, y1 + math.cos(a) * off, a, MUD, 0.9)
+
+
+def cat_shadow():
+    ellipse(762, 948, 215, 30, FLOOR_SH)
 
 
 def cat():
     cx = 760
-    ellipse(cx, 930, 200, 30, FLOOR_SH)
     # tail wrapped round the right side
     tail = bez((880, 860), (960, 880), (960, 950), (880, 948), 16) + bez((880, 948), (850, 946), (835, 940), (832, 925), 8)
     stroke(tail + [(832, 925)], 46, ORANGE)
@@ -235,22 +251,26 @@ def cat():
         ((680, 700), (690, 520), (cx, 500)),
     ])
     fill(bib, CREAM)
-    # front legs
-    for lx in (716, 804):
-        fill(path((lx - 30, 690), [((lx - 30, 670), (lx + 30, 670), (lx + 30, 690)),
-                                   ((lx + 32, 800), (lx + 34, 900), (lx + 32, 910)),
-                                   ((lx + 10, 925), (lx - 10, 925), (lx - 32, 910)),
-                                   ((lx - 34, 900), (lx - 32, 800), (lx - 30, 690))]), ORANGE)
-        ellipse(lx, 914, 42, 24, ORANGE)
-    stroke([(760, 760), (760, 910)], 6, STRIPE)
-    # the punchline: muddy socks
-    for lx in (716, 804):
-        sock = [(lx - 35, 862), (lx - 24, 872), (lx - 14, 860), (lx - 3, 876), (lx + 8, 861),
-                (lx + 19, 873), (lx + 30, 860), (lx + 36, 868)]
-        sock += bez((lx + 36, 868), (lx + 50, 900), (lx + 44, 938), lx, 938, 12) if False else []
-        sock += [(lx + 40, 890)] + ellipse_pts(lx, 914, 43, 25)[0:14] + [(lx - 40, 890)]
-        fill(sock, MUD)
-        ellipse(lx + 10 if lx > 760 else lx - 10, 946, 6, 4, MUD)
+    # front legs: a darker edge, then the leg, then a paw that sits forward
+    def leg(lx, grow):
+        return path((lx - 30 - grow, 690), [
+            ((lx - 30 - grow, 668 - grow), (lx + 30 + grow, 668 - grow), (lx + 30 + grow, 690)),
+            ((lx + 32 + grow, 800), (lx + 34 + grow, 900), (lx + 34 + grow, 930)),
+            ((lx + 10, 930), (lx - 10, 930), (lx - 34 - grow, 930)),
+            ((lx - 34 - grow, 900), (lx - 32 - grow, 800), (lx - 30 - grow, 690))])
+    for lx in (714, 806):
+        fill(leg(lx, 5), STRIPE)
+        fill(leg(lx, 0), ORANGE)
+    # the punchline: both front paws dipped in mud, with a ragged sock line
+    for lx in (714, 806):
+        top = [(lx - 35, 868), (lx - 25, 880), (lx - 15, 864), (lx - 4, 882), (lx + 7, 865),
+               (lx + 18, 881), (lx + 28, 864), (lx + 35, 872)]
+        fill(top + [(lx + 39, 935), (lx - 39, 935)], MUD)
+        ellipse(lx, 938, 46, 24, MUD)
+        for t in (-18, 0, 18):
+            stroke([(lx + t, 948), (lx + t * 1.15, 960)], 3, LINE)
+    for dx, dy, r in ((-50, 962, 6), (58, 960, 5), (-4, 972, 4)):
+        ellipse(760 + dx, dy, r, r * 0.7, MUD)
 
     # head (cocked a touch, chin up)
     head_parts = []
@@ -342,8 +362,11 @@ def write_png(path_, raw):
 
 def main():
     background()
+    SHIFT[:] = [-25.0, -55.0]
     pot()
     soil()
+    SHIFT[:] = [0.0, 0.0]
+    cat_shadow()
     trail()
     cat()
     out_dir = os.environ.get('MAKEFUN_OUTPUT_DIR') or '/output'
