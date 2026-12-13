@@ -201,7 +201,9 @@ def pot():
     ellipse(92, 717, 26, 65, TERRA_D)
     fill([(110, 658), (262, 624), (262, 650), (110, 680)], TERRA_L)   # light on top
     # rim band
-    fill([(246, 600), (300, 598), (300, 834), (246, 830)], TERRA_D)
+    ellipse(248, 716, 36, 116, TERRA_D)
+    fill([(248, 600), (300, 598), (300, 834), (248, 832)], TERRA_D)
+    fill([(250, 604), (298, 602), (298, 618), (252, 620)], TERRA)        # rim highlight
     ellipse(300, 716, 40, 118, TERRA)
     ellipse(304, 716, 28, 100, POT_IN)
 
