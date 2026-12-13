@@ -170,10 +170,11 @@ def pawprint(x, y, ang, c, s=1.0):
         px = lx * ca - ly * sa
         py = lx * sa + ly * ca
         pts = ellipse_pts(px, py, rx, ry, ang, 28)
-        return [(x + s * u, y + s * v * 0.7) for u, v in pts]
-    fill(place(0, 0, 22, 27), c)                 # main pad
-    for lx, ly in ((26, -26), (36, -9), (36, 9), (26, 26)):
-        fill(place(lx, ly, 10, 9), c)            # toes
+        return [(x + s * u, y + s * v * 0.8) for u, v in pts]
+    fill(place(0, 0, 20, 25), c)                 # main pad
+    for deg in (-52, -18, 18, 52):
+        t = math.radians(deg)
+        fill(place(35 * math.cos(t), 35 * math.sin(t), 10.5, 9.5), c)   # toes in an arc
 
 
 def pot():
@@ -208,7 +209,7 @@ def soil():
 
 def trail():
     """Prints spaced evenly along a gentle curve from the soil to the cat's paws."""
-    curve = bez((470, 800), (500, 900), (560, 952), (650, 962), 200) + [(650, 962)]
+    curve = bez((468, 796), (480, 905), (560, 975), (652, 972), 200) + [(652, 972)]
     acc = [0.0]
     for p, q in zip(curve, curve[1:]):
         acc.append(acc[-1] + math.hypot(q[0] - p[0], q[1] - p[1]))
@@ -219,8 +220,8 @@ def trail():
         j = next(k for k in range(len(acc)) if acc[k] >= d)
         j = min(max(j, 1), len(curve) - 1)
         (x0, y0), (x1, y1) = curve[j - 1], curve[j]
-        a = math.atan2(y1 - y0, x1 - x0)
-        off = 13 if i % 2 else -13
+        a = math.atan2(y1 - y0, x1 - x0) - 0.5   # toes lean up a little, the way a paw icon reads
+        off = 10 if i % 2 else -10
         pawprint(x1 - math.sin(a) * off, y1 + math.cos(a) * off, a, MUD, 0.9)
 
 
@@ -261,6 +262,11 @@ def cat():
     for lx in (714, 806):
         fill(leg(lx, 5), STRIPE)
         fill(leg(lx, 0), ORANGE)
+    # fluffy chest ruff over the tops of the legs, so they grow out of the body
+    fill(path((cx, 520), [((826, 530), (842, 640), (812, 730)),
+                          ((790, 760), (776, 742), (760, 760)),
+                          ((744, 742), (730, 760), (708, 730)),
+                          ((678, 640), (694, 530), (cx, 520))]), CREAM)
     # the punchline: both front paws dipped in mud, with a ragged sock line
     for lx in (714, 806):
         top = [(lx - 35, 868), (lx - 25, 880), (lx - 15, 864), (lx - 4, 882), (lx + 7, 865),
@@ -303,6 +309,11 @@ def cat():
         H_(ellipse_pts(ex + 16, 392, 7, 7), WHITE)
     # nose and mouth
     H_([(744, 422), (776, 422), (760, 440)], NOSE)
+    # raised, innocent brows
+    for ex, s in ((692, -1), (828, 1)):
+        brow = bez((ex - s * 34, 292), (ex - s * 12, 276), (ex + s * 12, 276), (ex + s * 34, 286), 10)
+        brow += bez((ex + s * 34, 292), (ex + s * 12, 284), (ex - s * 12, 284), (ex - s * 34, 300), 10)
+        H_(brow, STRIPE)
     for pts, c in head_parts:
         fill(pts, c)
     mouth = rotate(bez((760, 440), (760, 456), (742, 466), (730, 456), 8) + [(730, 456)], tilt, ox, oy)
