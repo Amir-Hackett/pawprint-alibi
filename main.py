@@ -37,6 +37,8 @@ TERRA_L = col('#e8905e')
 POT_IN = col('#2c190f')
 LEAF = col('#5fa045')
 ORANGE = col('#f2973a')
+ORANGE_SH = col('#e07f2c')
+CREAM_SH = col('#f1d9b4')
 STRIPE = col('#cf6a22')
 CREAM = col('#fff1d8')
 PINK = col('#f3a3a6')
@@ -52,8 +54,11 @@ SHIFT = [0.0, 0.0]   # translation applied to everything drawn
 
 
 # ---------------------------------------------------------------- rasteriser
-def fill(points, c):
-    """Fill a polygon (1024-space points) with palette index c, even-odd rule."""
+def fill(points, c, only=None):
+    """Fill a polygon (1024-space points) with palette index c, even-odd rule.
+
+    With only=(i, j, ...), recolour just pixels that already hold those indices
+    (shading that stays inside a shape)."""
     sx, sy0 = SHIFT
     pts = [((x + sx) * SS, (y + sy0) * SS) for x, y in points]
     edges = []
@@ -75,6 +80,14 @@ def fill(points, c):
     r0 = max(0, int(math.ceil(ymin_all - 0.5)))
     r1 = min(BH - 1, int(math.floor(ymax_all - 0.5)))
     cb = bytes([c])
+    table = None
+    if only is not None:
+        if isinstance(only, int):
+            only = {only: c}
+        t = bytearray(range(256))
+        for src, dst in only.items():
+            t[src] = dst
+        table = bytes(t)
     for row in range(r0, r1 + 1):
         sy = row + 0.5
         xs = []
@@ -95,7 +108,10 @@ def fill(points, c):
             if b > BW:
                 b = BW
             if b > a:
-                canvas[base + a:base + b] = cb * (b - a)
+                if table is None:
+                    canvas[base + a:base + b] = cb * (b - a)
+                else:
+                    canvas[base + a:base + b] = canvas[base + a:base + b].translate(table)
 
 
 def rect(x0, y0, x1, y1, c):
@@ -263,10 +279,14 @@ def cat():
         fill(leg(lx, 5), STRIPE)
         fill(leg(lx, 0), ORANGE)
     # fluffy chest ruff over the tops of the legs, so they grow out of the body
-    fill(path((cx, 520), [((826, 530), (842, 640), (812, 730)),
-                          ((790, 760), (776, 742), (760, 760)),
-                          ((744, 742), (730, 760), (708, 730)),
-                          ((678, 640), (694, 530), (cx, 520))]), CREAM)
+    fill(path((cx, 520), [((836, 530), (868, 640), (816, 736)),
+                          ((790, 762), (776, 744), (760, 762)),
+                          ((744, 744), (730, 762), (704, 736)),
+                          ((652, 640), (684, 530), (cx, 520))]), CREAM)
+    # light from the upper left: shade the right flank and the neck under the head
+    shade = {ORANGE: ORANGE_SH, CREAM: CREAM_SH}
+    fill(ellipse_pts(1000, 760, 200, 380), ORANGE_SH, shade)
+    fill(ellipse_pts(cx, 522, 160, 44), ORANGE_SH, shade)
     # the punchline: both front paws dipped in mud, with a ragged sock line
     for lx in (714, 806):
         top = [(lx - 35, 868), (lx - 25, 880), (lx - 15, 864), (lx - 4, 882), (lx + 7, 865),
@@ -316,6 +336,7 @@ def cat():
         H_(brow, STRIPE)
     for pts, c in head_parts:
         fill(pts, c)
+    fill(rotate(ellipse_pts(1050, 370, 222, 280), tilt, ox, oy), ORANGE_SH, {ORANGE: ORANGE_SH})
     mouth = rotate(bez((760, 440), (760, 456), (742, 466), (730, 456), 8) + [(730, 456)], tilt, ox, oy)
     stroke(mouth, 5, LINE)
     mouth = rotate(bez((760, 440), (760, 456), (778, 466), (790, 456), 8) + [(790, 456)], tilt, ox, oy)
